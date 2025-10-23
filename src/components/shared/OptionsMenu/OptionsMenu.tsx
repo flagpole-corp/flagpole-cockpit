@@ -25,7 +25,7 @@ import {
 import { MenuButton } from '../MenuButton/MenuButton'
 import { useState, Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuthStore } from '~/stores/auth.store'
+import { useAuth } from '~/lib/hooks/useAuth'
 
 const MenuItem = styled(MuiMenuItem)({ margin: '2px 0' })
 
@@ -46,7 +46,7 @@ const menuStyles = {
 }
 
 export const OptionsMenu = (): JSX.Element => {
-  const { logout } = useAuthStore()
+  const { logout } = useAuth()
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 

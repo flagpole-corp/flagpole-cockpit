@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
-import { useAuthStore } from '~/stores/auth.store'
-import { APP_ROUTES } from '~/routes'
+import { useState, useEffect } from 'react'
 import { Box, CircularProgress } from '@mui/material'
+import { getToken, isTokenValid, redirectToShell } from '~/lib/utils/auth'
 
 interface ProtectedRouteProps {
   children: ReactNode
@@ -10,31 +9,44 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ children, guestOnly = false }: ProtectedRouteProps): JSX.Element => {
-  const { user, isLoading } = useAuthStore()
-  const location = useLocation()
+  const [isChecking, setIsChecking] = useState(true)
 
-  if (isLoading) {
+  useEffect(() => {
+    // Small delay to allow App.tsx to process URL token first
+    const checkAuth = setTimeout(() => {
+      const token = getToken()
+      const isValid = token && isTokenValid(token)
+
+      console.log('ProtectedRoute - Token check:', {
+        hasToken: !!token,
+        isValid,
+        guestOnly,
+        tokenLength: token?.length,
+        localStorage: Object.keys(localStorage)
+      })
+
+      // If this is not a guest-only route and there's no valid token, redirect to shell
+      if (!guestOnly && !isValid) {
+        console.log('ProtectedRoute - Redirecting to shell (no valid token)')
+        console.log('ProtectedRoute - Shell URL:', import.meta.env.VITE_SHELL_URL || 'http://localhost:3000')
+        redirectToShell('/signin')
+        return
+      }
+
+      // Token is valid, allow rendering
+      console.log('ProtectedRoute - Token valid, rendering app')
+      setIsChecking(false)
+    }, 100) // Small delay to allow URL processing
+
+    return () => clearTimeout(checkAuth)
+  }, [guestOnly])
+
+  if (isChecking) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
         <CircularProgress />
       </Box>
     )
-  }
-
-  const isAuthenticated = !!user
-  const isAuthCallback = location.pathname === APP_ROUTES.GOOGLE_CALLBACK.path
-
-  // Special handling for auth callback - allow it to proceed regardless of auth state
-  if (isAuthCallback) {
-    return <>{children}</>
-  }
-
-  if (guestOnly && isAuthenticated) {
-    return <Navigate to={'/dashboard'} replace />
-  }
-
-  if (!guestOnly && !isAuthenticated) {
-    return <Navigate to={APP_ROUTES.SIGNIN.path} state={{ from: location }} replace />
   }
 
   return <>{children}</>

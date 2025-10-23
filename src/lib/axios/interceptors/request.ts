@@ -1,16 +1,17 @@
 import type { InternalAxiosRequestConfig } from 'axios'
-import { useAuthStore } from '~/stores/auth.store'
+import { getToken, getCurrentOrganization } from '~/lib/utils/auth'
 
 export const requestInterceptor = (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
-  const token = useAuthStore.getState().token
-  const user = useAuthStore.getState().user
+  const token = getToken()
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
-  }
 
-  if (user?.currentOrganization) {
-    config.headers['x-organization-id'] = user.currentOrganization
+    // Add organization context
+    const orgId = getCurrentOrganization(token)
+    if (orgId) {
+      config.headers['x-organization-id'] = orgId
+    }
   }
 
   return config
