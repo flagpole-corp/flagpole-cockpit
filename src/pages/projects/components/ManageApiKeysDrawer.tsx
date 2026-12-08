@@ -17,15 +17,12 @@ import {
   FormControl,
   FormControlLabel,
   FormLabel,
-  IconButton,
-  InputAdornment,
   Menu,
   MenuItem,
   Paper,
   Radio,
   RadioGroup,
   Stack,
-  TextField,
   Tooltip,
   Typography,
 } from '@mui/material'
@@ -33,17 +30,14 @@ import AutorenewIcon from '@mui/icons-material/Autorenew'
 import CallSplitIcon from '@mui/icons-material/CallSplit'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import HistoryIcon from '@mui/icons-material/History'
 import KeyIcon from '@mui/icons-material/Key'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import ScheduleIcon from '@mui/icons-material/Schedule'
 import UndoIcon from '@mui/icons-material/Undo'
-import VisibilityIcon from '@mui/icons-material/Visibility'
-import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import { format, formatDistanceToNow } from 'date-fns'
-import { toast } from 'react-toastify'
 import { useAuthStore } from '~/stores/auth.store'
+import { ApiKeyValue, CopyNowNote, IssuedKeyDialog, maskApiKey } from '~/components/api-keys'
 import type { ApiKey, ApiKeyStatus, ApiKeyUserRef, ReplaceApiKeyResponse, RotationReason } from '~/lib/api/api-keys'
 import {
   getCurrentApiKey,
@@ -77,13 +71,6 @@ const EXTEND_OPTIONS: Array<{ hours: number; label: string }> = [
   { hours: 24 * 30, label: '30 days from now' },
 ]
 
-type Maskable = Pick<ApiKey, 'key' | 'keyPrefix' | 'keyLast4'>
-
-const mask = (k: Maskable): string =>
-  k.key
-    ? `${k.key.slice(0, 8)}${'•'.repeat(12)}${k.key.slice(-4)}`
-    : `${(k.keyPrefix ?? 'fp_live_').slice(0, 8)}${'•'.repeat(12)}${k.keyLast4 ?? '····'}`
-
 const ago = (value?: string | null): string =>
   value ? formatDistanceToNow(new Date(value), { addSuffix: true }) : 'never'
 
@@ -116,50 +103,6 @@ const Gate = ({ allowed, reason, children }: { allowed: boolean; reason: string;
       <span>{children}</span>
     </Tooltip>
   )
-
-/** Shows a key; reveal and copy only when the caller received its plaintext. */
-const KeyValue = ({ apiKey }: { apiKey: Maskable }): JSX.Element => {
-  const [revealed, setRevealed] = useState(false)
-  const value = apiKey.key
-
-  const copy = async (): Promise<void> => {
-    if (!value) return
-    await navigator.clipboard.writeText(value)
-    toast.success('Copied to clipboard')
-  }
-
-  return (
-    <TextField
-      size="small"
-      value={revealed && value ? value : mask(apiKey)}
-      fullWidth
-      InputProps={{
-        readOnly: true,
-        sx: { fontFamily: 'monospace', fontSize: 13 },
-        endAdornment: !value ? (
-          <InputAdornment position="end">
-            <Tooltip title="Only owners and admins can view this key">
-              <LockOutlinedIcon fontSize="small" color="disabled" />
-            </Tooltip>
-          </InputAdornment>
-        ) : (
-          <InputAdornment position="end">
-            <Tooltip title={revealed ? 'Hide' : 'Reveal'}>
-              <IconButton size="small" onClick={(): void => setRevealed((r) => !r)}>
-                {revealed ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Copy">
-              <IconButton size="small" onClick={(): void => void copy()}>
-                <ContentCopyIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </InputAdornment>
-        ),
-      }}
-    />
-  )
-}
 
 interface ConfirmDialogProps {
   open: boolean
@@ -252,17 +195,15 @@ const RotateDialog = ({ open, apiKey, projectId, onClose }: RotateDialogProps): 
                 ? `The previous key keeps working until ${format(new Date(previousExpiry), 'PPp')}.`
                 : 'The previous key no longer works.'}
             </Alert>
-            <KeyValue apiKey={issuedKey} />
-            <Typography variant="caption" color="text.secondary">
-              Copy it now. Once API keys are hashed at rest, it won't be shown again.
-            </Typography>
+            <ApiKeyValue apiKey={issuedKey} />
+            <CopyNowNote />
           </Stack>
         ) : (
           <Stack spacing={2.5} pt={0.5}>
             <Typography variant="body2" color="text.secondary">
               A new key is issued for this project right away. You choose when the current key{' '}
               <Box component="span" fontFamily="monospace">
-                {mask(apiKey)}
+                {maskApiKey(apiKey)}
               </Box>{' '}
               stops working.
             </Typography>
@@ -386,7 +327,7 @@ const PreviousKeyCard = ({ previous, current, canManage }: PreviousKeyCardProps)
         </Stack>
 
         <Typography variant="body2" fontFamily="monospace" color="text.secondary">
-          {mask(previous)}
+          {maskApiKey(previous)}
         </Typography>
 
         <Typography variant="body2">
@@ -477,7 +418,7 @@ const PreviousKeyCard = ({ previous, current, canManage }: PreviousKeyCardProps)
         onConfirm={(): void => void handleExpireNow()}
       >
         <Typography variant="body2">
-          Any app still using <b>{mask(previous)}</b> will start failing immediately.
+          Any app still using <b>{maskApiKey(previous)}</b> will start failing immediately.
         </Typography>
         <Typography variant="body2">Last used {ago(previous.lastUsed)}.</Typography>
         {previous.rotationReason !== 'compromised' && (
@@ -497,10 +438,10 @@ const PreviousKeyCard = ({ previous, current, canManage }: PreviousKeyCardProps)
         onConfirm={(): void => void handleRollback()}
       >
         <Typography variant="body2">
-          <b>{mask(previous)}</b> becomes the current key again, with no expiry.
+          <b>{maskApiKey(previous)}</b> becomes the current key again, with no expiry.
         </Typography>
         <Typography variant="body2">
-          The newer key <b>{mask(current)}</b> is revoked immediately.
+          The newer key <b>{maskApiKey(current)}</b> is revoked immediately.
         </Typography>
         {current.lastUsed ? (
           <Alert severity={usedRecently(current) ? 'error' : 'warning'}>
@@ -540,6 +481,16 @@ const KeySetPanel = ({
 }: KeySetPanelProps): JSX.Element => {
   const createApiKey = useCreateApiKey()
   const [rotateOpen, setRotateOpen] = useState(false)
+  const [issuedKey, setIssuedKey] = useState<ApiKey | null>(null)
+
+  const handleCreate = async (target: ProjectEnvironment): Promise<void> => {
+    const created = await createApiKey.mutateAsync({
+      name: `${projectName} (${target.key})`,
+      projectId,
+      environment: target.key,
+    })
+    setIssuedKey({ ...created, environmentName: target.name })
+  }
 
   const current = getCurrentApiKey(keys)
   const previous = current ? keys.find((k) => k.rotatedTo === current._id) : undefined
@@ -571,13 +522,7 @@ const KeySetPanel = ({
                 size="small"
                 startIcon={<KeyIcon />}
                 disabled={!canCreate || createApiKey.isPending}
-                onClick={(): void =>
-                  void createApiKey.mutateAsync({
-                    name: `${projectName} (${environment.key})`,
-                    projectId,
-                    environment: environment.key,
-                  })
-                }
+                onClick={(): void => void handleCreate(environment)}
               >
                 Create key
               </Button>
@@ -598,7 +543,7 @@ const KeySetPanel = ({
               </Typography>
               <Chip size="small" label="Active" color="success" />
             </Stack>
-            <KeyValue apiKey={current} />
+            <ApiKeyValue apiKey={current} />
             <Typography variant="caption" color="text.secondary">
               Created {ago(current.createdAt)} · Last used {ago(current.lastUsed)}
             </Typography>
@@ -658,7 +603,7 @@ const KeySetPanel = ({
               <Stack key={k._id} direction="row" alignItems="center" spacing={1} py={1}>
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                   <Typography variant="body2" fontFamily="monospace">
-                    {mask(k)}
+                    {maskApiKey(k)}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     Created {ago(k.createdAt)} · Last used {ago(k.lastUsed)}
@@ -679,6 +624,8 @@ const KeySetPanel = ({
           </Stack>
         </Box>
       )}
+
+      <IssuedKeyDialog apiKey={issuedKey} onClose={(): void => setIssuedKey(null)} />
 
       {current && (
         <RotateDialog
@@ -709,7 +656,7 @@ const AlsoActiveKeys = ({ keys }: { keys: ApiKey[] }): JSX.Element => {
             <Stack key={k._id} direction="row" alignItems="center" spacing={1} py={1}>
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="body2" fontFamily="monospace">
-                  {mask(k)}
+                  {maskApiKey(k)}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   Created {ago(k.createdAt)} · Last used {ago(k.lastUsed)}
@@ -736,7 +683,7 @@ const AlsoActiveKeys = ({ keys }: { keys: ApiKey[] }): JSX.Element => {
         }}
       >
         <Typography variant="body2">
-          Any app using <b>{toRevoke ? mask(toRevoke) : ''}</b> stops working immediately. Last used{' '}
+          Any app using <b>{toRevoke ? maskApiKey(toRevoke) : ''}</b> stops working immediately. Last used{' '}
           {ago(toRevoke?.lastUsed)}. This can&apos;t be undone.
         </Typography>
       </ConfirmDialog>
@@ -765,7 +712,7 @@ const ReplacedKeyCard = ({ apiKey }: { apiKey: ApiKey }): JSX.Element => {
           )}
         </Stack>
         <Typography variant="body2" fontFamily="monospace" color="text.secondary">
-          {mask(apiKey)}
+          {maskApiKey(apiKey)}
         </Typography>
         <Typography variant="body2">
           {isExpiring && expiresAt
@@ -815,7 +762,7 @@ const ReplacedKeyCard = ({ apiKey }: { apiKey: ApiKey }): JSX.Element => {
         onConfirm={(): void => void restore.mutateAsync({ id: apiKey._id }).then(() => setConfirm(null))}
       >
         <Typography variant="body2">
-          <b>{mask(apiKey)}</b> works again with no expiry, and can read every environment.
+          <b>{maskApiKey(apiKey)}</b> works again with no expiry, and can read every environment.
         </Typography>
         <Typography variant="body2">The environment keys you created keep working.</Typography>
       </ConfirmDialog>
@@ -834,7 +781,7 @@ const ReplacedKeyCard = ({ apiKey }: { apiKey: ApiKey }): JSX.Element => {
         }
       >
         <Typography variant="body2">
-          Any app still using <b>{mask(apiKey)}</b> stops working immediately. Last used {ago(apiKey.lastUsed)}.
+          Any app still using <b>{maskApiKey(apiKey)}</b> stops working immediately. Last used {ago(apiKey.lastUsed)}.
         </Typography>
       </ConfirmDialog>
     </Paper>
@@ -889,9 +836,10 @@ const ReplaceDialog = ({ apiKey, environments, keys, onClose }: ReplaceDialogPro
             {result.createdKeys.map((k) => (
               <Stack key={k._id} spacing={0.5}>
                 <Typography variant="subtitle2">{envName(k.environment)}</Typography>
-                <KeyValue apiKey={k} />
+                <ApiKeyValue apiKey={k} />
               </Stack>
             ))}
+            {result.createdKeys.length > 0 && <CopyNowNote />}
             {result.keptEnvironments.length > 0 && (
               <Typography variant="body2" color="text.secondary">
                 Already had a key, kept as is: {result.keptEnvironments.map(envName).join(', ')}.
@@ -901,7 +849,7 @@ const ReplaceDialog = ({ apiKey, environments, keys, onClose }: ReplaceDialogPro
         ) : (
           <Stack spacing={2.5} pt={0.5}>
             <Typography variant="body2" color="text.secondary">
-              The project-wide key <b>{apiKey ? mask(apiKey) : ''}</b> can read every environment, so a leaked
+              The project-wide key <b>{apiKey ? maskApiKey(apiKey) : ''}</b> can read every environment, so a leaked
               development key exposes production.{' '}
               {toCreate.length
                 ? 'This creates a key for each environment that doesn’t have one yet:'

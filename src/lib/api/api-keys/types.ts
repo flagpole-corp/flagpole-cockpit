@@ -10,7 +10,7 @@ export interface ApiKeyUserRef {
 
 export interface ApiKey {
   _id: string
-  /** Plaintext; omitted by the API for keys the caller can't manage. */
+  /** Plaintext: only in the response that issues the key (create/rotate/replace). Never listed. */
   key?: string
   keyPrefix?: string
   keyLast4?: string
