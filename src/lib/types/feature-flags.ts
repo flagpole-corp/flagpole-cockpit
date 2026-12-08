@@ -15,6 +15,7 @@ export interface UserCondition extends BaseCondition {
     emailDomain?: string[]
     userId?: string[]
     userType?: string[]
+    tenantId?: string[]
   }
 }
 
@@ -91,6 +92,7 @@ export interface FeatureFlagCondition {
     emailDomain?: string[]
     userId?: string[]
     userType?: string[]
+    tenantId?: string[]
     startDate?: string
     endDate?: string
     timeZone?: string

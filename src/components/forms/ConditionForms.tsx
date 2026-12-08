@@ -2,6 +2,7 @@ import { Box, Stack, Paper, IconButton, Typography, TextField } from '@mui/mater
 import DeleteIcon from '@mui/icons-material/Delete'
 import { Controller, type Control } from 'react-hook-form'
 import { FormTextField } from '~/components/forms/FormTextField'
+import { FormListField } from '~/components/forms/FormListField'
 import { FormSelect } from '~/components/forms/FormSelect'
 import { FormCheckboxGroup } from '~/components/forms/FormCheckboxGroup'
 import type { FeatureFlagFormData } from '~/lib/types/feature-flags'
@@ -59,33 +60,43 @@ export const UserConditionForm = ({ control, index, onDelete }: BaseConditionFor
           <DeleteIcon />
         </IconButton>
       </Box>
-      <FormTextField
+      <Typography variant="body2" color="text.secondary">
+        Every field you fill in must match. Leave a field empty to ignore it. Separate values with ; or ,
+      </Typography>
+      <FormListField
+        control={control}
+        name={`conditions.conditions.${index}.rules.tenantId` as const}
+        label="Tenants"
+        fullWidth
+        helperText="Customer/tenant IDs, matched against tenantId in your SDK context (e.g. globex; initech)"
+      />
+      <FormListField
         control={control}
         name={`conditions.conditions.${index}.rules.email` as const}
         label="Email Addresses"
         fullWidth
-        helperText="Semicolon-separated email addresses"
+        helperText="e.g. ana@example.com"
       />
-      <FormTextField
+      <FormListField
         control={control}
         name={`conditions.conditions.${index}.rules.emailDomain` as const}
         label="Email Domains"
         fullWidth
-        helperText="Semicolon-separated domains (e.g., example.com)"
+        helperText="e.g. example.com (subdomains don't match)"
       />
-      <FormTextField
+      <FormListField
         control={control}
         name={`conditions.conditions.${index}.rules.userId` as const}
         label="User IDs"
         fullWidth
-        helperText="Semicolon-separated user IDs"
+        helperText="Matched against userId in your SDK context"
       />
-      <FormTextField
+      <FormListField
         control={control}
-        name={`conditions.conditions.${index}.rules.userType`}
+        name={`conditions.conditions.${index}.rules.userType` as const}
         label="User Types"
         fullWidth
-        helperText="Semicolon-separated user types"
+        helperText="Matched against userType in your SDK context"
       />
     </Stack>
   </Paper>

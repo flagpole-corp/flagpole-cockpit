@@ -32,6 +32,7 @@ const CONDITION_TYPES = {
         emailDomain: [],
         userId: [],
         userType: [],
+        tenantId: [],
       },
     },
   },
