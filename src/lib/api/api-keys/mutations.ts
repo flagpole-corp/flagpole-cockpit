@@ -1,7 +1,8 @@
 import type { UseMutationResult } from '@tanstack/react-query'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ApiKey, CreateApiKeyDto } from './types'
+import type { ApiKey, CreateApiKeyDto, RotateApiKeyDto, RotateApiKeyResponse } from './types'
 import { apiKeyKeys } from './types'
+import { isAxiosError } from 'axios'
 import { useAuthStore } from '~/stores/auth.store'
 import api from '~/lib/axios'
 import { toast } from 'react-toastify'
@@ -30,6 +31,89 @@ export const useCreateApiKey = (): UseMutationResult<ApiKey, Error, CreateApiKey
     },
     onError: () => {
       toast.error('Failed to create API key')
+    },
+  })
+}
+
+const errorMessage = (error: unknown, fallback: string): string => {
+  if (isAxiosError(error)) {
+    const message = (error.response?.data as { message?: string | string[] } | undefined)?.message
+    if (Array.isArray(message)) return message.join(', ')
+    if (message) return message
+    if (error.response?.status === 403) return 'Only organization owners and admins can manage API keys'
+  }
+  return fallback
+}
+
+const useInvalidateApiKeys = (): (() => Promise<void>) => {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: apiKeyKeys.lists() })
+}
+
+export const useRotateApiKey = (): UseMutationResult<
+  RotateApiKeyResponse,
+  Error,
+  { id: string; projectId: string; data: RotateApiKeyDto }
+> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id, projectId, data }) => {
+      const { data: response } = await api.post<RotateApiKeyResponse>(`/api/api-keys/${id}/rotate`, data, {
+        headers: { 'x-project-id': projectId },
+      })
+      return response
+    },
+    onSuccess: async () => {
+      await invalidate()
+      toast.success('API key rotated')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to rotate API key'))
+    },
+  })
+}
+
+export const useUpdateApiKeyExpiry = (): UseMutationResult<
+  ApiKey,
+  Error,
+  { id: string; expiresAt: string; successMessage?: string }
+> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id, expiresAt }) => {
+      const { data } = await api.patch<ApiKey>(`/api/api-keys/${id}/expiry`, { expiresAt })
+      return data
+    },
+    onSuccess: async (_data, { successMessage }) => {
+      await invalidate()
+      toast.success(successMessage ?? 'Expiry updated')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to update expiry'))
+    },
+  })
+}
+
+export const useRollbackApiKey = (): UseMutationResult<
+  { restoredKey: ApiKey; revokedKey: ApiKey },
+  Error,
+  { id: string }
+> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id }) => {
+      const { data } = await api.post<{ restoredKey: ApiKey; revokedKey: ApiKey }>(`/api/api-keys/${id}/rollback`)
+      return data
+    },
+    onSuccess: async () => {
+      await invalidate()
+      toast.success('Rolled back: the previous key is active again')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to roll back'))
     },
   })
 }
