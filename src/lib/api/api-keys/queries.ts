@@ -5,7 +5,12 @@ import { apiKeyKeys } from './types'
 import { useAuthStore } from '~/stores/auth.store'
 import api from '~/lib/axios'
 
-export const useApiKeys = (projectId: string): UseQueryResult<ApiKey[], Error> => {
+interface UseApiKeysOptions {
+  /** Poll interval in ms, e.g. while waiting for an SDK's first request. */
+  refetchInterval?: number | false
+}
+
+export const useApiKeys = (projectId: string, options: UseApiKeysOptions = {}): UseQueryResult<ApiKey[], Error> => {
   const { user } = useAuthStore()
   const organizationId = user?.currentOrganization
 
@@ -21,5 +26,6 @@ export const useApiKeys = (projectId: string): UseQueryResult<ApiKey[], Error> =
       return data
     },
     enabled: !!projectId && !!organizationId,
+    refetchInterval: options.refetchInterval,
   })
 }
