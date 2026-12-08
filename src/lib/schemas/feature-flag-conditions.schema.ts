@@ -16,6 +16,7 @@ export const conditionSchema = z.object({
           emailDomain: z.array(z.string()).optional(),
           userId: z.array(z.string()).optional(),
           userType: z.array(z.string()).optional(),
+          tenantId: z.array(z.string()).optional(),
         }),
       }),
       z.object({
