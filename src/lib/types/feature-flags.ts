@@ -114,7 +114,7 @@ export interface FeatureFlagFormData {
   name: string
   description: string
   projectId: string
-  environments: Environment[]
+  environments: string[]
   conditions?: {
     operator: 'AND' | 'OR'
     conditions: FeatureFlagCondition[]

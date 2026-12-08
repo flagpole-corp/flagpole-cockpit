@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Box, Typography, CircularProgress, Button, IconButton, Stack, Alert } from '@mui/material'
+import { Box, Typography, CircularProgress, Button, IconButton, Stack, Alert, Tooltip } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { DataGrid } from '@mui/x-data-grid'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined'
+import { ManageEnvironmentsDrawer } from './components/ManageEnvironmentsDrawer'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'react-toastify'
 import { useDrawer } from '~/contexts/DrawerContext'
@@ -30,6 +32,14 @@ const Projects = (): JSX.Element => {
   const updateProject = useUpdateProject()
   const createProject = useCreateProject()
   const deleteProject = useDeleteProject()
+
+  const handleManageEnvironments = (project: Project): void => {
+    openDrawer({
+      content: <ManageEnvironmentsDrawer projectId={project._id} projectName={project.name} />,
+      title: 'Environments',
+      size: 'medium',
+    })
+  }
 
   const handleEdit = (project: Project): void => {
     openDrawer({
@@ -108,10 +118,15 @@ const Projects = (): JSX.Element => {
     {
       field: 'actions',
       headerName: 'Actions',
-      width: 100,
+      width: 140,
       sortable: false,
       renderCell: (params) => (
         <Box display="flex" height="100%" alignItems="center" gap={1}>
+          <Tooltip title="Environments">
+            <IconButton size="small" onClick={(): void => handleManageEnvironments(params.row)}>
+              <LayersOutlinedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <IconButton size="small" onClick={(): void => handleEdit(params.row)}>
             <EditIcon fontSize="small" />
           </IconButton>

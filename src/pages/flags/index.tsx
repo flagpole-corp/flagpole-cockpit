@@ -29,7 +29,7 @@ import {
   useToggleFeatureFlag,
   useUpdateFeatureFlag,
 } from '~/lib/api/feature-flags'
-import { useProjects } from '~/lib/api/projects'
+import { useProjectEnvironments, useProjects } from '~/lib/api/projects'
 import { formatDistanceToNow } from 'date-fns'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import KeyIcon from '@mui/icons-material/Key'
@@ -50,8 +50,6 @@ interface TabPanelProps {
   value: number
 }
 
-const ENVIRONMENTS = ['development', 'staging', 'production'] as const
-
 const createFeatureFlagSchema = z.object({
   name: z
     .string()
@@ -59,7 +57,7 @@ const createFeatureFlagSchema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/, 'Name can only contain letters, numbers, hyphens, and underscores'),
   description: z.string().min(3, 'Description is required'),
   projectId: z.string().min(1, 'Project is required'),
-  environments: z.array(z.enum(ENVIRONMENTS)).min(1, 'At least one environment must be selected'),
+  environments: z.array(z.string()).min(1, 'At least one environment must be selected'),
   conditions: z
     .object({
       operator: z.enum(['AND', 'OR']).default('AND'),
@@ -102,6 +100,12 @@ const Flags = (): JSX.Element => {
 
   const { data: apiKeys, isLoading: apiKeysLoading } = useApiKeys(currentProjectId ?? '')
   const createApiKey = useCreateApiKey()
+
+  const { data: projectEnvironments } = useProjectEnvironments(currentProjectId)
+  const environmentOptions = (projectEnvironments ?? [])
+    .filter((environment) => !environment.archived)
+    .map((environment) => ({ value: environment.key, label: environment.name }))
+  const defaultEnvironmentKeys = environmentOptions.map((option) => option.value)
 
   const toggleMutation = useToggleFeatureFlag()
 
@@ -153,7 +157,7 @@ const Flags = (): JSX.Element => {
             name: flag.name,
             description: flag.description,
             projectId: flag.project.toString(),
-            environments: flag.environments as Array<(typeof ENVIRONMENTS)[number]>,
+            environments: flag.environments,
             conditions: flag.conditions || {
               operator: 'AND',
               conditions: [],
@@ -196,11 +200,7 @@ const Flags = (): JSX.Element => {
                 control={control}
                 name="environments"
                 label="Environments"
-                options={[
-                  { value: 'development', label: 'Development' },
-                  { value: 'staging', label: 'Staging' },
-                  { value: 'production', label: 'Production' },
-                ]}
+                options={environmentOptions}
               />
 
               <Box>
@@ -400,7 +400,7 @@ const Flags = (): JSX.Element => {
           schema={createFeatureFlagSchema}
           defaultValues={{
             projectId: currentProjectId,
-            environments: ['development', 'staging', 'production'],
+            environments: defaultEnvironmentKeys,
             conditions: {
               operator: 'AND',
               conditions: [],
@@ -443,11 +443,7 @@ const Flags = (): JSX.Element => {
                 control={control}
                 name="environments"
                 label="Environments"
-                options={[
-                  { value: 'development', label: 'Development' },
-                  { value: 'staging', label: 'Staging' },
-                  { value: 'production', label: 'Production' },
-                ]}
+                options={environmentOptions}
               />
 
               <Box>

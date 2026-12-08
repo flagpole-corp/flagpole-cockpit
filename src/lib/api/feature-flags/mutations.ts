@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
   DeleteFeatureFlagVariables,
   FeatureFlag,
+  FeatureFlagInput,
   ToggleFlagContext,
   ToggleFlagVariables,
   UpdateFeatureFlagVariables,
@@ -10,7 +11,6 @@ import type {
 import { flagKeys } from './types'
 import api from '~/lib/axios'
 import { toast } from 'react-toastify'
-import type { CreateFeatureFlagDto } from '@flagpole/api-types'
 import { useAuthStore } from '~/stores/auth.store'
 import { useDrawer } from '~/contexts'
 
@@ -71,7 +71,7 @@ export const useToggleFeatureFlag = (): UseMutationResult<
   })
 }
 
-export const useCreateFeatureFlag = (): UseMutationResult<FeatureFlag, Error, CreateFeatureFlagDto> => {
+export const useCreateFeatureFlag = (): UseMutationResult<FeatureFlag, Error, FeatureFlagInput> => {
   const queryClient = useQueryClient()
   const { user } = useAuthStore()
   const organizationId = user?.currentOrganization

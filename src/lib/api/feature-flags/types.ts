@@ -1,5 +1,16 @@
 import type { CreateFeatureFlagDto } from '@flagpole/api-types'
 
+/**
+ * Flag write payload. `environments` is a free-form list of the project's
+ * environment keys (the generated `CreateFeatureFlagDto` still types it as the
+ * legacy enum); `projectId` rides along for header routing and is stripped
+ * before the request body is sent.
+ */
+export type FeatureFlagInput = Omit<Partial<CreateFeatureFlagDto>, 'environments'> & {
+  environments?: string[]
+  projectId?: string
+}
+
 export interface FeatureFlag {
   _id: string
   name: string
@@ -27,7 +38,7 @@ export interface ToggleFlagContext {
 
 export interface UpdateFeatureFlagVariables {
   id: string
-  data: Partial<CreateFeatureFlagDto>
+  data: FeatureFlagInput
 }
 
 export interface DeleteFeatureFlagVariables {
