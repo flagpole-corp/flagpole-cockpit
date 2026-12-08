@@ -106,4 +106,5 @@ export const OTHER_SDKS: Array<{ label: string; href: string }> = [
   { label: 'PHP', href: `${DOCS_URL}/server/php` },
 ]
 
-export const CONCEPTS_URL = `${DOCS_URL}/getting-started`
+export const CONCEPTS_URL = `${DOCS_URL}/concepts`
+export const MODELING_URL = `${DOCS_URL}/modeling-your-setup`

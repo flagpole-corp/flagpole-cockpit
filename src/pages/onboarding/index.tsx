@@ -35,7 +35,7 @@ import { CodeBlock } from './components/CodeBlock'
 import { HierarchyMap } from './components/HierarchyMap'
 import type { HierarchyNode } from './components/HierarchyMap'
 import { StepNav } from './components/StepNav'
-import { CONCEPTS_URL, OTHER_SDKS, SDK_SNIPPETS } from './sdkSnippets'
+import { CONCEPTS_URL, MODELING_URL, OTHER_SDKS, SDK_SNIPPETS } from './sdkSnippets'
 import type { SdkId } from './sdkSnippets'
 
 type ProjectKind = 'app' | 'service' | 'tenant'
@@ -419,7 +419,10 @@ const Onboarding = (): JSX.Element => {
                 />
               )}
               <Alert severity="info" variant="outlined">
-                {kindDef.tip}
+                {kindDef.tip}{' '}
+                <Link href={MODELING_URL} target="_blank" rel="noopener noreferrer">
+                  How to model apps, services and tenants
+                </Link>
               </Alert>
             </>
           )}
