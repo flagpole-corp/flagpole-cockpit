@@ -19,7 +19,12 @@ export const ActivityLogItem = ({ log }: ActivityLogItemProps): JSX.Element => {
       case 'project.deleted':
         return 'error'
       case 'feature_flag.toggled':
+      case 'api_key.rotated':
+      case 'api_key.rolled_back':
+      case 'api_key.expiry_changed':
         return 'warning'
+      case 'api_key.revoked':
+        return 'error'
       default:
         return 'default'
     }
@@ -37,6 +42,10 @@ export const ActivityLogItem = ({ log }: ActivityLogItemProps): JSX.Element => {
       'project.member_added': 'added member to project',
       'project.member_removed': 'removed member from project',
       'project.member_role_changed': 'changed member role in project',
+      'api_key.rotated': 'rotated API key',
+      'api_key.rolled_back': 'rolled back API key rotation for',
+      'api_key.expiry_changed': 'changed expiry of API key',
+      'api_key.revoked': 'revoked API key',
     }
 
     const actionText = actionMap[action] || action

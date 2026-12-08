@@ -6,7 +6,9 @@ import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined'
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
 import { ManageEnvironmentsDrawer } from './components/ManageEnvironmentsDrawer'
+import { ManageApiKeysDrawer } from './components/ManageApiKeysDrawer'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'react-toastify'
 import { useDrawer } from '~/contexts/DrawerContext'
@@ -37,6 +39,14 @@ const Projects = (): JSX.Element => {
     openDrawer({
       content: <ManageEnvironmentsDrawer projectId={project._id} projectName={project.name} />,
       title: 'Environments',
+      size: 'medium',
+    })
+  }
+
+  const handleManageApiKeys = (project: Project): void => {
+    openDrawer({
+      content: <ManageApiKeysDrawer projectId={project._id} projectName={project.name} />,
+      title: 'API keys',
       size: 'medium',
     })
   }
@@ -118,10 +128,15 @@ const Projects = (): JSX.Element => {
     {
       field: 'actions',
       headerName: 'Actions',
-      width: 140,
+      width: 180,
       sortable: false,
       renderCell: (params) => (
         <Box display="flex" height="100%" alignItems="center" gap={1}>
+          <Tooltip title="API keys">
+            <IconButton size="small" onClick={(): void => handleManageApiKeys(params.row)}>
+              <KeyOutlinedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Environments">
             <IconButton size="small" onClick={(): void => handleManageEnvironments(params.row)}>
               <LayersOutlinedIcon fontSize="small" />

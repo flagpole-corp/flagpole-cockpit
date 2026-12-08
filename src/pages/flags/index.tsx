@@ -33,7 +33,8 @@ import { useProjectEnvironments, useProjects } from '~/lib/api/projects'
 import { formatDistanceToNow } from 'date-fns'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import KeyIcon from '@mui/icons-material/Key'
-import { useApiKeys, useCreateApiKey } from '~/lib/api/api-keys'
+import { getCurrentApiKey, useApiKeys, useCreateApiKey } from '~/lib/api/api-keys'
+import { ManageApiKeysDrawer } from '~/pages/projects/components/ManageApiKeysDrawer'
 import { useSearchParams } from 'react-router-dom'
 import { useDrawer } from '~/contexts/DrawerContext'
 import { Form } from '~/components/forms'
@@ -229,10 +230,39 @@ const Flags = (): JSX.Element => {
     })
   }
 
+  const currentApiKey = getCurrentApiKey(apiKeys)
+  const expiringApiKey = apiKeys?.find((k) => k.status === 'expiring')
+
+  const handleManageApiKeys = (): void => {
+    if (!currentProject) return
+    setAnchorEl(null)
+    openDrawer({
+      content: <ManageApiKeysDrawer projectId={currentProject._id} projectName={currentProject.name} />,
+      title: 'API keys',
+      size: 'medium',
+    })
+  }
+
   const renderApiKeySection = (): ReactNode => {
     if (apiKeysLoading || createApiKey.isPending) return null
 
-    if (!apiKeys?.length) {
+    if (apiKeys?.length && !currentApiKey) {
+      return (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" startIcon={<KeyIcon />} onClick={handleManageApiKeys}>
+              Manage keys
+            </Button>
+          }
+        >
+          This project has no working API key. SDK requests are being rejected.
+        </Alert>
+      )
+    }
+
+    if (!apiKeys?.length || !currentApiKey) {
       return (
         <Alert
           action={
@@ -254,14 +284,34 @@ const Flags = (): JSX.Element => {
 
     return (
       <Box mb={2}>
-        <Button
-          onClick={(event): void => setAnchorEl(event.currentTarget)}
-          startIcon={<KeyIcon />}
-          variant="outlined"
-          size="small"
-        >
-          Show API Key
-        </Button>
+        {expiringApiKey?.expiresAt && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 1.5 }}
+            action={
+              <Button color="inherit" size="small" onClick={handleManageApiKeys}>
+                Review
+              </Button>
+            }
+          >
+            A previous API key stops working{' '}
+            {formatDistanceToNow(new Date(expiringApiKey.expiresAt), { addSuffix: true })}. Make sure your apps use
+            the current key.
+          </Alert>
+        )}
+        <Stack direction="row" spacing={1}>
+          <Button
+            onClick={(event): void => setAnchorEl(event.currentTarget)}
+            startIcon={<KeyIcon />}
+            variant="outlined"
+            size="small"
+          >
+            Show API Key
+          </Button>
+          <Button onClick={handleManageApiKeys} size="small">
+            Manage keys
+          </Button>
+        </Stack>
         <Popover
           open={Boolean(anchorEl)}
           anchorEl={anchorEl}
@@ -278,14 +328,14 @@ const Flags = (): JSX.Element => {
             <Box display="flex" alignItems="center" gap={1}>
               <TextField
                 size="small"
-                value={apiKeys[0].key}
+                value={currentApiKey.key}
                 InputProps={{
                   readOnly: true,
                 }}
                 fullWidth
               />
               <Tooltip title={copiedKey ? 'Copied!' : 'Copy to clipboard'}>
-                <IconButton onClick={(): void => handleCopyKey(apiKeys[0].key)} size="small">
+                <IconButton onClick={(): void => handleCopyKey(currentApiKey.key)} size="small">
                   <ContentCopyIcon fontSize="small" />
                 </IconButton>
               </Tooltip>

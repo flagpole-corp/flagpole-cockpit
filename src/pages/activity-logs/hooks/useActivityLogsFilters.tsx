@@ -45,6 +45,7 @@ export const useActivityLogsFilters = ({
     entityTypes: [
       { value: 'project', label: 'Project' },
       { value: 'feature_flag', label: 'Feature Flag' },
+      { value: 'api_key', label: 'API Key' },
     ],
 
     actions: [
@@ -55,6 +56,10 @@ export const useActivityLogsFilters = ({
       { value: 'project.created', label: 'Project Created' },
       { value: 'project.updated', label: 'Project Updated' },
       { value: 'project.deleted', label: 'Project Deleted' },
+      { value: 'api_key.rotated', label: 'API Key Rotated' },
+      { value: 'api_key.rolled_back', label: 'API Key Rolled Back' },
+      { value: 'api_key.expiry_changed', label: 'API Key Expiry Changed' },
+      { value: 'api_key.revoked', label: 'API Key Revoked' },
     ],
   }
 
