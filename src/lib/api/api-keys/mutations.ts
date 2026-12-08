@@ -1,6 +1,13 @@
 import type { UseMutationResult } from '@tanstack/react-query'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ApiKey, CreateApiKeyDto, RotateApiKeyDto, RotateApiKeyResponse } from './types'
+import type {
+  ApiKey,
+  CreateApiKeyDto,
+  ReplaceApiKeyDto,
+  ReplaceApiKeyResponse,
+  RotateApiKeyDto,
+  RotateApiKeyResponse,
+} from './types'
 import { apiKeyKeys } from './types'
 import { isAxiosError } from 'axios'
 import { useAuthStore } from '~/stores/auth.store'
@@ -29,8 +36,8 @@ export const useCreateApiKey = (): UseMutationResult<ApiKey, Error, CreateApiKey
       })
       toast.success('API key created successfully')
     },
-    onError: () => {
-      toast.error('Failed to create API key')
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to create API key'))
     },
   })
 }
@@ -114,6 +121,64 @@ export const useRollbackApiKey = (): UseMutationResult<
     },
     onError: (error) => {
       toast.error(errorMessage(error, 'Failed to roll back'))
+    },
+  })
+}
+
+export const useReplaceApiKey = (): UseMutationResult<
+  ReplaceApiKeyResponse,
+  Error,
+  { id: string; data: ReplaceApiKeyDto }
+> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id, data }) => {
+      const { data: response } = await api.post<ReplaceApiKeyResponse>(`/api/api-keys/${id}/replace`, data)
+      return response
+    },
+    onSuccess: async () => {
+      await invalidate()
+      toast.success('Environment keys created')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to replace the key'))
+    },
+  })
+}
+
+export const useRestoreApiKey = (): UseMutationResult<ApiKey, Error, { id: string }> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id }) => {
+      const { data } = await api.post<ApiKey>(`/api/api-keys/${id}/restore`)
+      return data
+    },
+    onSuccess: async () => {
+      await invalidate()
+      toast.success('Project-wide key restored')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to restore the key'))
+    },
+  })
+}
+
+export const useRevokeApiKey = (): UseMutationResult<ApiKey, Error, { id: string }> => {
+  const invalidate = useInvalidateApiKeys()
+
+  return useMutation({
+    mutationFn: async ({ id }) => {
+      const { data } = await api.patch<ApiKey>(`/api/api-keys/${id}/deactivate`)
+      return data
+    },
+    onSuccess: async () => {
+      await invalidate()
+      toast.success('API key revoked')
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error, 'Failed to revoke the key'))
     },
   })
 }

@@ -99,7 +99,7 @@ const CONCEPTS: Array<{ title: string; text: ReactNode }> = [
     title: '2 · Projects',
     text: (
       <>
-        One app, service <b>or customer tenant</b>. Each has its own flags and its own API key.
+        One app, service <b>or customer tenant</b>. Each has its own flags and one API key per environment.
       </>
     ),
   },
@@ -129,7 +129,7 @@ const apiError = (error: unknown, fallback: string): string => {
   return fallback
 }
 
-const maskKey = (key: string): string => `${key.slice(0, 8)}${'•'.repeat(10)}${key.slice(-4)}`
+const maskKey = (key = ''): string => `${key.slice(0, 8)}${'•'.repeat(10)}${key.slice(-4)}`
 
 const StepHeading = ({
   eyebrow,
@@ -218,7 +218,12 @@ const Onboarding = (): JSX.Element => {
     try {
       const created = await createProject.mutateAsync({ name, description: kindDef.description })
       setProject(created)
-      const key = await createApiKey.mutateAsync({ name: `${name} key`, projectId: created._id })
+      // New projects always have a development environment; that is the key a first app needs.
+      const key = await createApiKey.mutateAsync({
+        name: `${name} (development)`,
+        projectId: created._id,
+        environment: 'development',
+      })
       setApiKey(key)
       goTo(2)
     } catch (e) {
@@ -300,7 +305,7 @@ const Onboarding = (): JSX.Element => {
       depth: 2,
     },
     {
-      kind: 'API key',
+      kind: 'API key · development',
       value: apiKey ? maskKey(apiKey.key) : 'Issued with the project',
       filled: !!apiKey,
       mono: true,
@@ -454,7 +459,8 @@ const Onboarding = (): JSX.Element => {
                 </Paper>
               )}
               <Typography variant="body2" color="text.secondary">
-                The same API key works in every environment.
+                Each environment gets its own API key, so a leaked development key can&apos;t read production. We create
+                the development key for you; add staging and production keys from the Projects page when you need them.
               </Typography>
             </>
           )}
@@ -554,7 +560,7 @@ const Onboarding = (): JSX.Element => {
                 {apiKey && (
                   <CodeBlock
                     code={`${sdk.envVar}=${maskKey(apiKey.key)}`}
-                    copyText={`${sdk.envVar}=${apiKey.key}`}
+                    copyText={`${sdk.envVar}=${apiKey.key ?? ''}`}
                     language="bash"
                   />
                 )}

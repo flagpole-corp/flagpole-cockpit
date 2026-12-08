@@ -4,6 +4,8 @@ export interface ProjectEnvironment {
   isDefault: boolean
   color?: string
   archived: boolean
+  /** Only owners/admins can create, view, rotate or revoke this environment's API keys. */
+  protected?: boolean
 }
 
 export interface Project {
@@ -27,6 +29,7 @@ export interface UpdateProjectEnvironmentData {
   name?: string
   color?: string
   archived?: boolean
+  protected?: boolean
 }
 
 export const projectKeys = {

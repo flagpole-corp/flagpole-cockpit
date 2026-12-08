@@ -14,6 +14,7 @@ import {
   Popover,
   TextField,
   Alert,
+  MenuItem,
   Stack,
 } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
@@ -33,6 +34,7 @@ import { useProjectEnvironments, useProjects } from '~/lib/api/projects'
 import { formatDistanceToNow } from 'date-fns'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import KeyIcon from '@mui/icons-material/Key'
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import { getCurrentApiKey, useApiKeys, useCreateApiKey } from '~/lib/api/api-keys'
 import { ManageApiKeysDrawer } from '~/pages/projects/components/ManageApiKeysDrawer'
 import { useSearchParams } from 'react-router-dom'
@@ -85,6 +87,7 @@ const Flags = (): JSX.Element => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null)
   const [copiedKey, setCopiedKey] = useState(false)
+  const [keyEnvironment, setKeyEnvironment] = useState<string | null>(null)
   const [flagToDelete, setFlagToDelete] = useState<{ id: string; name: string } | null>(null)
   const { data: projects, isLoading: projectsLoading } = useProjects()
   const deleteFlag = useDeleteFeatureFlag()
@@ -129,12 +132,18 @@ const Flags = (): JSX.Element => {
     }
   }
 
+  // Development first: it's the key you hand to a new app.
+  const firstKeyEnvironment =
+    (projectEnvironments ?? []).find((e) => e.key === 'development' && !e.archived) ??
+    (projectEnvironments ?? []).find((e) => !e.archived && !e.protected)
+
   const handleCreateApiKey = async (): Promise<void> => {
-    if (!currentProject) return
+    if (!currentProject || !firstKeyEnvironment) return
 
     await createApiKey.mutateAsync({
-      name: `API Key for ${currentProject.name}`,
+      name: `${currentProject.name} (${firstKeyEnvironment.key})`,
       projectId: currentProject._id,
+      environment: firstKeyEnvironment.key,
     })
   }
 
@@ -230,8 +239,23 @@ const Flags = (): JSX.Element => {
     })
   }
 
-  const currentApiKey = getCurrentApiKey(apiKeys)
+  const activeEnvironments = (projectEnvironments ?? []).filter((e) => !e.archived)
+  const legacyApiKey = getCurrentApiKey(apiKeys, null)
+  // Environments (and the legacy key) that have a working key, in project order.
+  const keyChoices = [
+    ...activeEnvironments
+      .map((e) => ({ value: e.key, label: e.name, apiKey: getCurrentApiKey(apiKeys, e.key) }))
+      .filter((c) => !!c.apiKey),
+    ...(legacyApiKey ? [{ value: '*', label: 'All environments (legacy)', apiKey: legacyApiKey }] : []),
+  ]
+  const selectedChoice = keyChoices.find((c) => c.value === keyEnvironment) ?? keyChoices[0]
+  const currentApiKey = selectedChoice?.apiKey
   const expiringApiKey = apiKeys?.find((k) => k.status === 'expiring')
+  const expiringLabel = expiringApiKey?.environment
+    ? `${projectEnvironments?.find((e) => e.key === expiringApiKey.environment)?.name ?? expiringApiKey.environment} `
+    : expiringApiKey
+    ? 'project-wide '
+    : ''
 
   const handleManageApiKeys = (): void => {
     if (!currentProject) return
@@ -271,13 +295,13 @@ const Flags = (): JSX.Element => {
               size="small"
               startIcon={<KeyIcon />}
               onClick={handleCreateApiKey}
-              disabled={createApiKey.isPending}
+              disabled={createApiKey.isPending || !firstKeyEnvironment}
             >
-              Generate API Key
+              Create {firstKeyEnvironment?.name ?? ''} key
             </Button>
           }
         >
-          No API key found for this project
+          No API keys yet. Each environment gets its own key.
         </Alert>
       )
     }
@@ -294,9 +318,9 @@ const Flags = (): JSX.Element => {
               </Button>
             }
           >
-            A previous API key stops working{' '}
-            {formatDistanceToNow(new Date(expiringApiKey.expiresAt), { addSuffix: true })}. Make sure your apps use
-            the current key.
+            A previous {expiringLabel}API key stops working{' '}
+            {formatDistanceToNow(new Date(expiringApiKey.expiresAt), { addSuffix: true })}. Make sure your apps use the
+            current key.
           </Alert>
         )}
         <Stack direction="row" spacing={1}>
@@ -321,25 +345,56 @@ const Flags = (): JSX.Element => {
             horizontal: 'left',
           }}
         >
-          <Box p={2} maxWidth={400}>
-            <Typography variant="subtitle2" gutterBottom>
-              API Key
-            </Typography>
-            <Box display="flex" alignItems="center" gap={1}>
+          <Box p={2} width={420} maxWidth="90vw">
+            <Stack spacing={1.5}>
               <TextField
+                select
                 size="small"
-                value={currentApiKey.key}
-                InputProps={{
-                  readOnly: true,
-                }}
+                label="Environment"
+                value={selectedChoice?.value ?? ''}
+                onChange={(e): void => setKeyEnvironment(e.target.value)}
                 fullWidth
-              />
-              <Tooltip title={copiedKey ? 'Copied!' : 'Copy to clipboard'}>
-                <IconButton onClick={(): void => handleCopyKey(currentApiKey.key)} size="small">
-                  <ContentCopyIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            </Box>
+              >
+                {keyChoices.map((c) => (
+                  <MenuItem key={c.value} value={c.value}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Box display="flex" alignItems="center" gap={1}>
+                <TextField
+                  size="small"
+                  value={
+                    currentApiKey.key ??
+                    `${(currentApiKey.keyPrefix ?? 'fp_live_').slice(0, 8)}${'•'.repeat(12)}${
+                      currentApiKey.keyLast4 ?? ''
+                    }`
+                  }
+                  InputProps={{ readOnly: true, sx: { fontFamily: 'monospace', fontSize: 13 } }}
+                  fullWidth
+                />
+                {currentApiKey.key ? (
+                  <Tooltip title={copiedKey ? 'Copied!' : 'Copy to clipboard'}>
+                    <IconButton onClick={(): void => handleCopyKey(currentApiKey.key ?? '')} size="small">
+                      <ContentCopyIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                ) : (
+                  <Tooltip title="Only owners and admins can view this key">
+                    <LockOutlinedIcon fontSize="small" color="disabled" />
+                  </Tooltip>
+                )}
+              </Box>
+              {selectedChoice?.value === '*' && (
+                <Typography variant="caption" color="text.secondary">
+                  This legacy key reads every environment. Replace it with environment keys under Manage keys.
+                </Typography>
+              )}
+              <Typography variant="caption" color="text.secondary">
+                SDKs using this key get the{' '}
+                {selectedChoice?.value === '*' ? 'flags of every environment' : `flags of ${selectedChoice?.label}`}.
+              </Typography>
+            </Stack>
           </Box>
         </Popover>
       </Box>
