@@ -19,6 +19,9 @@ import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
+import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
+import { useAuthStore } from '~/stores/auth.store'
 import { isAxiosError } from 'axios'
 import { toast } from 'react-toastify'
 import { DeleteConfirmationDialog } from '~/components/modals/DeleteConfirmationDialog'
@@ -63,6 +66,9 @@ const EnvironmentRow = ({ projectId, environment, onRequestDelete }: Environment
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(environment.name)
   const updateEnvironment = useUpdateProjectEnvironment()
+  const getCurrentOrgRole = useAuthStore((state) => state.getCurrentOrgRole)
+  const role = getCurrentOrgRole()
+  const isOrgAdmin = role === 'owner' || role === 'admin'
 
   const handleSave = async (): Promise<void> => {
     const trimmed = name.trim()
@@ -75,6 +81,14 @@ const EnvironmentRow = ({ projectId, environment, onRequestDelete }: Environment
     setEditing(false)
   }
 
+  const handleToggleProtected = async (): Promise<void> => {
+    await updateEnvironment.mutateAsync({
+      projectId,
+      key: environment.key,
+      data: { protected: !environment.protected },
+    })
+  }
+
   const handleToggleArchive = async (): Promise<void> => {
     await updateEnvironment.mutateAsync({
       projectId,
@@ -84,12 +98,7 @@ const EnvironmentRow = ({ projectId, environment, onRequestDelete }: Environment
   }
 
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={1}
-      sx={{ py: 1, opacity: environment.archived ? 0.55 : 1 }}
-    >
+    <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 1, opacity: environment.archived ? 0.55 : 1 }}>
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         {editing ? (
           <TextField
@@ -113,6 +122,7 @@ const EnvironmentRow = ({ projectId, environment, onRequestDelete }: Environment
             </Typography>
             {environment.isDefault && <Chip label="Default" size="small" color="primary" variant="outlined" />}
             {environment.archived && <Chip label="Archived" size="small" variant="outlined" />}
+            {environment.protected && <Chip label="Protected" size="small" variant="outlined" color="warning" />}
           </Stack>
         )}
         <Typography variant="caption" color="text.secondary" fontFamily="monospace">
@@ -141,6 +151,30 @@ const EnvironmentRow = ({ projectId, environment, onRequestDelete }: Environment
             <IconButton size="small" onClick={(): void => setEditing(true)}>
               <EditOutlinedIcon fontSize="small" />
             </IconButton>
+          </Tooltip>
+          <Tooltip
+            title={
+              !isOrgAdmin
+                ? 'Only owners and admins can change protection'
+                : environment.protected
+                ? 'Protected: only owners and admins manage its API keys. Click to unprotect.'
+                : 'Protect: only owners and admins will manage its API keys'
+            }
+          >
+            <span>
+              <IconButton
+                size="small"
+                aria-label={environment.protected ? 'Unprotect environment' : 'Protect environment'}
+                onClick={(): void => void handleToggleProtected()}
+                disabled={!isOrgAdmin || updateEnvironment.isPending}
+              >
+                {environment.protected ? (
+                  <LockOutlinedIcon fontSize="small" color="warning" />
+                ) : (
+                  <LockOpenOutlinedIcon fontSize="small" />
+                )}
+              </IconButton>
+            </span>
           </Tooltip>
           <Tooltip title={environment.archived ? 'Restore' : 'Archive'}>
             <span>
@@ -179,10 +213,7 @@ interface ManageEnvironmentsDrawerProps {
   projectName: string
 }
 
-export const ManageEnvironmentsDrawer = ({
-  projectId,
-  projectName,
-}: ManageEnvironmentsDrawerProps): JSX.Element => {
+export const ManageEnvironmentsDrawer = ({ projectId, projectName }: ManageEnvironmentsDrawerProps): JSX.Element => {
   const { data: environments, isLoading, isError } = useProjectEnvironments(projectId)
   const addEnvironment = useAddProjectEnvironment()
   const removeEnvironment = useRemoveProjectEnvironment()
@@ -254,8 +285,8 @@ export const ManageEnvironmentsDrawer = ({
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Environments for <strong>{projectName}</strong>. Feature flags target these by key; SDKs and API keys use
-        the same values.
+        Environments for <strong>{projectName}</strong>. Feature flags target these by key; SDKs and API keys use the
+        same values.
       </Typography>
 
       {isLoading && (

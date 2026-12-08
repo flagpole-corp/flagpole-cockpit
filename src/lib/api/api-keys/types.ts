@@ -10,7 +10,18 @@ export interface ApiKeyUserRef {
 
 export interface ApiKey {
   _id: string
-  key: string
+  /** Plaintext; omitted by the API for keys the caller can't manage. */
+  key?: string
+  keyPrefix?: string
+  keyLast4?: string
+  /** Environment key, or null for a legacy project-wide key. */
+  environment?: string | null
+  environmentName?: string | null
+  environmentProtected?: boolean
+  canManage?: boolean
+  canReplace?: boolean
+  canRestore?: boolean
+  replacedWith?: string[]
   name: string
   project: string | { _id: string; name: string }
   isActive: boolean
@@ -35,6 +46,19 @@ export interface ApiKey {
 export interface CreateApiKeyDto {
   name: string
   projectId: string
+  /** Omit for a legacy project-wide key. */
+  environment?: string
+}
+
+export interface ReplaceApiKeyDto {
+  gracePeriodHours?: number
+  environments?: string[]
+}
+
+export interface ReplaceApiKeyResponse {
+  createdKeys: ApiKey[]
+  keptEnvironments: string[]
+  legacyKey: ApiKey
 }
 
 export interface RotateApiKeyDto {
@@ -54,6 +78,13 @@ export const apiKeyKeys = {
   list: (projectId: string, organizationId?: string) => [...apiKeyKeys.lists(), projectId, organizationId] as const,
 }
 
-/** The key SDKs should be configured with right now: the newest one that still authenticates. */
-export const getCurrentApiKey = (keys: ApiKey[] | undefined): ApiKey | undefined =>
-  keys?.find((k) => k.isActive && !k.rotatedTo && (k.status ? k.status !== 'expired' : true))
+const isCurrent = (k: ApiKey): boolean =>
+  k.isActive && !k.rotatedTo && !k.replacedWith?.length && (k.status ? k.status !== 'expired' : true)
+
+/**
+ * The key SDKs should use right now: the newest working key. With
+ * `environment` given, only that environment's keys are considered (null =
+ * legacy project-wide keys); without it, any key.
+ */
+export const getCurrentApiKey = (keys: ApiKey[] | undefined, environment?: string | null): ApiKey | undefined =>
+  keys?.find((k) => isCurrent(k) && (environment === undefined || (k.environment ?? null) === environment))
