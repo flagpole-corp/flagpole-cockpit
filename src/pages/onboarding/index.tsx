@@ -565,7 +565,8 @@ const Onboarding = (): JSX.Element => {
                   />
                 )}
                 <Typography variant="caption" color="text.secondary">
-                  The copy button copies the full key. Keep it in an environment variable, not in your repository.
+                  Copy it now: the full key is only shown once. Keep it in an environment variable, not in your
+                  repository.
                 </Typography>
               </Stack>
               <Stack spacing={1}>

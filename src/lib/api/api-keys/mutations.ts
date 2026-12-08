@@ -17,7 +17,7 @@ import { toast } from 'react-toastify'
 export const useCreateApiKey = (): UseMutationResult<ApiKey, Error, CreateApiKeyDto> => {
   const { user } = useAuthStore()
   const organizationId = user?.currentOrganization
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateApiKeys()
 
   return useMutation({
     mutationFn: async (createApiKeyDto: CreateApiKeyDto) => {
@@ -29,11 +29,10 @@ export const useCreateApiKey = (): UseMutationResult<ApiKey, Error, CreateApiKey
       })
       return data
     },
-    onSuccess: (newApiKey, variables) => {
-      queryClient.setQueryData<ApiKey[]>(apiKeyKeys.list(variables.projectId, organizationId), (old) => {
-        if (!old) return [newApiKey]
-        return [...old, newApiKey]
-      })
+    // Refetch rather than caching the response: it holds the plaintext, which
+    // only the caller that asked for it may show (once).
+    onSuccess: async () => {
+      await invalidate()
       toast.success('API key created successfully')
     },
     onError: (error) => {

@@ -9,7 +9,6 @@ import {
   Tab,
   Chip,
   Switch,
-  Tooltip,
   IconButton,
   Popover,
   TextField,
@@ -32,10 +31,10 @@ import {
 } from '~/lib/api/feature-flags'
 import { useProjectEnvironments, useProjects } from '~/lib/api/projects'
 import { formatDistanceToNow } from 'date-fns'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import KeyIcon from '@mui/icons-material/Key'
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
+import type { ApiKey } from '~/lib/api/api-keys'
 import { getCurrentApiKey, useApiKeys, useCreateApiKey } from '~/lib/api/api-keys'
+import { ApiKeyValue, IssuedKeyDialog } from '~/components/api-keys'
 import { ManageApiKeysDrawer } from '~/pages/projects/components/ManageApiKeysDrawer'
 import { useSearchParams } from 'react-router-dom'
 import { useDrawer } from '~/contexts/DrawerContext'
@@ -86,7 +85,7 @@ const Flags = (): JSX.Element => {
   const { openDrawer, closeDrawer } = useDrawer()
   const [searchParams, setSearchParams] = useSearchParams()
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null)
-  const [copiedKey, setCopiedKey] = useState(false)
+  const [issuedKey, setIssuedKey] = useState<ApiKey | null>(null)
   const [keyEnvironment, setKeyEnvironment] = useState<string | null>(null)
   const [flagToDelete, setFlagToDelete] = useState<{ id: string; name: string } | null>(null)
   const { data: projects, isLoading: projectsLoading } = useProjects()
@@ -140,17 +139,13 @@ const Flags = (): JSX.Element => {
   const handleCreateApiKey = async (): Promise<void> => {
     if (!currentProject || !firstKeyEnvironment) return
 
-    await createApiKey.mutateAsync({
+    const created = await createApiKey.mutateAsync({
       name: `${currentProject.name} (${firstKeyEnvironment.key})`,
       projectId: currentProject._id,
       environment: firstKeyEnvironment.key,
     })
-  }
-
-  const handleCopyKey = (key: string): void => {
-    navigator.clipboard.writeText(key)
-    setCopiedKey(true)
-    setTimeout(() => setCopiedKey(false), 2000)
+    // The plaintext is in this response only: show it once.
+    setIssuedKey({ ...created, environmentName: firstKeyEnvironment.name })
   }
 
   const handleEdit = (flag: FeatureFlag): void => {
@@ -330,7 +325,7 @@ const Flags = (): JSX.Element => {
             variant="outlined"
             size="small"
           >
-            Show API Key
+            API key
           </Button>
           <Button onClick={handleManageApiKeys} size="small">
             Manage keys
@@ -361,30 +356,10 @@ const Flags = (): JSX.Element => {
                   </MenuItem>
                 ))}
               </TextField>
-              <Box display="flex" alignItems="center" gap={1}>
-                <TextField
-                  size="small"
-                  value={
-                    currentApiKey.key ??
-                    `${(currentApiKey.keyPrefix ?? 'fp_live_').slice(0, 8)}${'•'.repeat(12)}${
-                      currentApiKey.keyLast4 ?? ''
-                    }`
-                  }
-                  InputProps={{ readOnly: true, sx: { fontFamily: 'monospace', fontSize: 13 } }}
-                  fullWidth
-                />
-                {currentApiKey.key ? (
-                  <Tooltip title={copiedKey ? 'Copied!' : 'Copy to clipboard'}>
-                    <IconButton onClick={(): void => handleCopyKey(currentApiKey.key ?? '')} size="small">
-                      <ContentCopyIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                ) : (
-                  <Tooltip title="Only owners and admins can view this key">
-                    <LockOutlinedIcon fontSize="small" color="disabled" />
-                  </Tooltip>
-                )}
-              </Box>
+              <ApiKeyValue apiKey={currentApiKey} />
+              <Typography variant="caption" color="text.secondary">
+                Keys are only shown once, when created. Lost this one? Rotate it under Manage keys.
+              </Typography>
               {selectedChoice?.value === '*' && (
                 <Typography variant="caption" color="text.secondary">
                   This legacy key reads every environment. Replace it with environment keys under Manage keys.
@@ -599,6 +574,7 @@ const Flags = (): JSX.Element => {
         <TabPanel key={project._id} value={currentTabIndex} index={index}>
           <Stack spacing={2} sx={{ width: '100%' }}>
             {renderApiKeySection()}
+            <IssuedKeyDialog apiKey={issuedKey} onClose={(): void => setIssuedKey(null)} />
             <DataGrid
               rows={flags ?? []}
               columns={columns}
